@@ -14,13 +14,13 @@ DEFAULT_CHAT_MODEL = "gemini-2.5-flash"
 DEFAULT_EMBED_MODEL = "gemini-embedding-001"
 
 # Retrieval & Advanced RAG Settings
-DEFAULT_N_RESULTS = 5
-CANDIDATE_POOL = 15
+DEFAULT_N_RESULTS = 3
+CANDIDATE_POOL = 8
 RRF_K = 60
 MIN_RELEVANCE_SCORE = 0.01  # below this → treat as "nothing relevant"
-ENABLE_MULTI_QUERY = True
+ENABLE_MULTI_QUERY = False
 ENABLE_HYDE = False  # Hypothetical Document Embeddings
-ENABLE_QUERY_REWRITE = True
+ENABLE_QUERY_REWRITE = False
 
 # Chunking
 CHUNK_SIZE = 800

@@ -1,10 +1,10 @@
+
 """
 Ask My Documents Pro — Advanced Local RAG Dashboard
 """
 
 import time
 import json
-import uuid
 from pathlib import Path
 from datetime import datetime
 
@@ -29,6 +29,7 @@ from config import (
 
 from ingestion import extract_text, chunk_document
 from retrieval import HybridRetriever, rewrite_query_with_history
+
 from generation import (
     is_small_talk,
     small_talk_reply,
@@ -42,173 +43,146 @@ from generation import (
 from evaluation import run_eval_suite, summarize
 
 
+# =========================================================
+# PAGE CONFIGURATION
+# =========================================================
+
 st.set_page_config(
     page_title=PAGE_TITLE,
     page_icon=PAGE_ICON,
-    layout="wide"
+    layout="wide",
 )
 
 
-# ============================================================
-# MODERN UI STYLING
-# ============================================================
+# =========================================================
+# CUSTOM STYLING
+# =========================================================
 
 st.markdown(
     """
-    <style>
-        #MainMenu, footer, header {visibility: hidden;}
+<style>
+    :root {
+        --ink: #29263a; --muted: #77738b; --plum: #7656a8;
+        --plum-dark: #5d4389; --lavender: #eee8fb; --mint: #e8f5ef;
+        --line: #ece7f2;
+    }
+    #MainMenu, footer, header { visibility: hidden; }
+    .stApp {
+        background: radial-gradient(ellipse at 8% 0%, rgba(232,221,255,.55), transparent 34%),
+                    radial-gradient(ellipse at 95% 8%, rgba(255,231,216,.48), transparent 30%),
+                    #fbf9fd;
+        color: var(--ink);
+    }
+    .block-container { padding-top: 1.6rem; padding-bottom: 3rem; max-width: 1240px; }
+    h1, h2, h3 { color: var(--ink); letter-spacing: -.035em; font-weight: 750; }
+    [data-testid="stSidebar"] {
+        background: linear-gradient(180deg, #f2edfb 0%, #fff8f2 100%);
+        border-right: 1px solid #e9e1f2;
+    }
+    [data-testid="stSidebar"] .block-container { padding-top: 1.5rem; }
+    [data-testid="stSidebar"] h1, [data-testid="stSidebar"] h2,
+    [data-testid="stSidebar"] h3 { color: #44365f; }
 
-        .block-container {
-            padding-top: 1.2rem;
-            max-width: 1100px;
-        }
+    .stTabs [data-baseweb="tab-list"] {
+        gap: 9px; background: rgba(238,232,249,.72);
+        border: 1px solid #e9e1f2; padding: 7px; border-radius: 16px;
+    }
+    .stTabs [data-baseweb="tab"] {
+        height: 44px; border-radius: 11px; padding: 0 17px;
+        font-weight: 650; color: #69627b; background: transparent;
+        transition: all .18s ease;
+    }
+    .stTabs [data-baseweb="tab"]:hover { background: #fff; color: var(--plum-dark); }
+    .stTabs [aria-selected="true"] {
+        background: #fff !important; color: var(--plum-dark) !important;
+        box-shadow: 0 3px 12px rgba(87,63,125,.10);
+    }
 
-        /* Header & Badge Styling */
-        .pro-badge {
-            background: linear-gradient(
-                135deg,
-                #6366f1 0%,
-                #a855f7 100%
-            );
-            color: white;
-            padding: 3px 10px;
-            border-radius: 999px;
-            font-size: 0.75rem;
-            font-weight: 700;
-            letter-spacing: 0.5px;
-            display: inline-block;
-            margin-left: 8px;
-            vertical-align: middle;
-        }
+    .stButton > button, .stDownloadButton > button {
+        border-radius: 12px; border: 1px solid #e5dcef; font-weight: 650;
+        transition: transform .15s ease, box-shadow .15s ease;
+    }
+    .stButton > button:hover, .stDownloadButton > button:hover {
+        transform: translateY(-1px); box-shadow: 0 5px 14px rgba(91,67,137,.12);
+        border-color: #c9b8e5;
+    }
+    .stButton > button[kind="primary"] {
+        background: linear-gradient(135deg, #8061b2, #a17bc8);
+        border: 0; color: white;
+    }
+    [data-baseweb="input"] input, [data-baseweb="textarea"] textarea,
+    [data-baseweb="select"] > div { border-radius: 11px !important; }
 
-        .metric-card {
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid rgba(226, 232, 240, 0.15);
-            border-radius: 12px;
-            padding: 16px;
-            text-align: center;
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-        }
+    [data-testid="stMetric"] {
+        background: rgba(255,255,255,.88); border: 1px solid var(--line);
+        border-radius: 16px; padding: 17px 18px;
+        box-shadow: 0 5px 18px rgba(65,48,91,.045);
+    }
+    [data-testid="stMetricLabel"] { color: var(--muted); font-weight: 650; }
+    [data-testid="stMetricValue"] { color: var(--plum-dark); font-weight: 800; }
 
-        .metric-val {
-            font-size: 1.8rem;
-            font-weight: 800;
-            color: #4f46e5;
-        }
+    .metric-card {
+        background: #fff; border: 1px solid var(--line); border-radius: 16px;
+        padding: 18px; text-align: center; box-shadow: 0 5px 18px rgba(65,48,91,.045);
+    }
+    .metric-val { font-size: 1.8rem; font-weight: 800; color: var(--plum); }
+    .metric-lbl { font-size: .82rem; color: var(--muted); font-weight: 600; margin-top: 4px; }
+    .doc-pill, .source-tag {
+        display: inline-block; padding: 5px 11px; border-radius: 999px;
+        font-size: .78rem; margin: 3px 4px 3px 0; font-weight: 650;
+    }
+    .doc-pill { background: var(--lavender); color: #5c4784; }
+    .source-tag { background: var(--mint); color: #386b55; }
+    .score-pill {
+        display: inline-block; background: #f2edfb; color: #62498b;
+        padding: 3px 9px; border-radius: 999px; font-size: .75rem;
+        font-weight: 700; margin-left: 6px;
+    }
+    .meta-chip {
+        display: inline-block; background: #faf7fd; color: #716a80;
+        border: 1px solid var(--line); padding: 3px 9px;
+        border-radius: 8px; font-size: .72rem; margin-right: 6px;
+    }
+    .status-ok { color: #23845f; font-weight: 700; }
+    .status-bad { color: #c44f5d; font-weight: 700; }
 
-        .metric-lbl {
-            font-size: 0.82rem;
-            color: #64748b;
-            font-weight: 500;
-            margin-top: 4px;
-        }
-
-        .doc-pill {
-            display: inline-block;
-            background: #e0e7ff;
-            color: #3730a3;
-            padding: 4px 12px;
-            border-radius: 999px;
-            font-size: 0.82rem;
-            margin: 2px 4px 2px 0;
-            font-weight: 500;
-        }
-
-        .source-tag {
-            display: inline-block;
-            background: #f1f5f9;
-            color: #334155;
-            padding: 3px 10px;
-            border-radius: 999px;
-            font-size: 0.78rem;
-            margin: 2px 4px 2px 0;
-            font-weight: 600;
-        }
-
-        .score-pill {
-            display: inline-block;
-            background: #ecfdf5;
-            color: #047857;
-            padding: 2px 8px;
-            border-radius: 999px;
-            font-size: 0.75rem;
-            font-weight: 600;
-            margin-left: 6px;
-        }
-
-        .meta-chip {
-            display: inline-block;
-            background: #f8fafc;
-            color: #475569;
-            border: 1px solid #e2e8f0;
-            padding: 2px 8px;
-            border-radius: 6px;
-            font-size: 0.72rem;
-            margin-right: 6px;
-        }
-
-        .status-ok {
-            color: #10b981;
-            font-weight: 600;
-        }
-
-        .status-bad {
-            color: #ef4444;
-            font-weight: 600;
-        }
-
-        /* Tabs customization */
-        .stTabs [data-baseweb="tab-list"] {
-            gap: 8px;
-        }
-
-        .stTabs [data-baseweb="tab"] {
-            height: 42px;
-            border-radius: 8px;
-            padding: 0 16px;
-            font-weight: 600;
-        }
-
-    </style>
-    """,
+    [data-testid="stChatMessage"] {
+        background: rgba(255,255,255,.88); border: 1px solid #eee8f4;
+        border-radius: 17px; padding: 15px 17px; margin-bottom: 12px;
+        box-shadow: 0 4px 14px rgba(65,48,91,.035);
+    }
+    [data-testid="stExpander"] {
+        border: 1px solid #ebe4f2; border-radius: 13px;
+        background: rgba(255,255,255,.72); overflow: hidden;
+    }
+    [data-testid="stAlert"] { border-radius: 13px; }
+    hr { border-color: #ece6f2; }
+    @media (max-width: 700px) {
+        .block-container { padding: 1rem .8rem 2rem .8rem; }
+        .stTabs [data-baseweb="tab"] { padding: 0 10px; font-size: .82rem; }
+    }
+</style>
+""",
     unsafe_allow_html=True,
 )
 
 
-# ============================================================
-# SESSION-SCOPED CHROMA DATABASE
-# ============================================================
-
-if "rag_session_id" not in st.session_state:
-    st.session_state.rag_session_id = uuid.uuid4().hex
-
+# =========================================================
+# CHROMADB COLLECTION
+# =========================================================
 
 @st.cache_resource
-def get_collection(session_id):
-    """
-    Create an in-memory Chroma collection for each Streamlit session.
-
-    This avoids relying on local persistent storage such as
-    ./chroma_db, which is not suitable for Streamlit Cloud.
-    """
-
-    client = chromadb.Client()
-
-    collection_name = f"{COLLECTION_NAME}_{session_id}"
-
-    return client.get_or_create_collection(
-        name=collection_name
-    )
+def get_collection():
+    client = chromadb.PersistentClient(path=str(DB_PATH))
+    return client.get_or_create_collection(name=COLLECTION_NAME)
 
 
-collection = get_collection(
-    st.session_state.rag_session_id
-)
+collection = get_collection()
 
 
-# ============================================================
+# =========================================================
 # SESSION STATE INITIALIZATION
-# ============================================================
+# =========================================================
 
 if "retriever" not in st.session_state:
     st.session_state.retriever = HybridRetriever(collection)
@@ -247,9 +221,9 @@ if "last_eval_results" not in st.session_state:
     st.session_state.last_eval_results = None
 
 
-# ============================================================
+# =========================================================
 # HELPER FUNCTIONS
-# ============================================================
+# =========================================================
 
 def known_sources() -> list[str]:
     data = collection.get(include=["metadatas"])
@@ -257,9 +231,9 @@ def known_sources() -> list[str]:
 
     return sorted(
         {
-            m.get("source", "unknown")
-            for m in metadatas
-            if m
+            metadata.get("source", "unknown")
+            for metadata in metadatas
+            if metadata
         }
     )
 
@@ -270,29 +244,38 @@ def export_chat_markdown() -> str:
         f"({datetime.now().strftime('%Y-%m-%d %H:%M')})\n"
     ]
 
-    for msg in st.session_state.messages:
-        role = "User" if msg["role"] == "user" else "Assistant"
+    for message in st.session_state.messages:
+        role = "User" if message["role"] == "user" else "Assistant"
 
         lines.append(
-            f"### {role}\n{msg['content']}\n"
+            f"### {role}\n{message['content']}\n"
         )
 
-        if msg.get("sources"):
+        if message.get("sources"):
             lines.append(
-                f"*Sources used: {', '.join(msg['sources'])}*\n"
+                f"*Sources used: {', '.join(message['sources'])}*\n"
             )
 
     return "\n".join(lines)
 
 
-# ============================================================
+def display_metric(value, percentage=False, suffix=""):
+    if value is None:
+        return "N/A"
+
+    if percentage:
+        return f"{value:.1%}"
+
+    return f"{value:.3f}{suffix}"
+
+
+# =========================================================
 # SIDEBAR
-# ============================================================
+# =========================================================
 
 with st.sidebar:
 
     st.title("⚡ RAG Control Panel")
-
     st.caption("Privacy-first local intelligence engine")
 
     ok, status_msg = check_ollama(
@@ -302,24 +285,23 @@ with st.sidebar:
     if ok:
         st.markdown(
             f'<span class="status-ok">● {status_msg}</span>',
-            unsafe_allow_html=True
+            unsafe_allow_html=True,
         )
     else:
         st.markdown(
             f'<span class="status-bad">● {status_msg}</span>',
-            unsafe_allow_html=True
+            unsafe_allow_html=True,
         )
 
     st.divider()
 
-    # ========================================================
+    # -----------------------------------------------------
     # DOCUMENTS
-    # ========================================================
+    # -----------------------------------------------------
 
     st.subheader("📁 Documents")
 
     existing = known_sources()
-
     stats = st.session_state.retriever.stats()
 
     if existing:
@@ -333,14 +315,11 @@ with st.sidebar:
         )
 
         st.caption(
-            f"**{stats['total_chunks']}** indexed chunks "
-            f"across **{len(existing)}** document(s)"
+            f"**{stats['total_chunks']}** indexed chunks across "
+            f"**{len(existing)}** document(s)"
         )
 
-        with st.expander(
-            "Manage & Delete Documents",
-            expanded=False
-        ):
+        with st.expander("Manage & Delete Documents"):
 
             for name in existing:
 
@@ -353,26 +332,22 @@ with st.sidebar:
                     )
 
                 with col2:
-
                     if st.button(
                         "🗑",
                         key=f"del_{name}",
-                        help=f"Delete {name}"
+                        help=f"Delete {name}",
                     ):
-
-                        n = (
-                            st.session_state
-                            .retriever
-                            .delete_by_source(name)
+                        deleted = st.session_state.retriever.delete_by_source(
+                            name
                         )
 
                         st.session_state.doc_summaries.pop(
                             name,
-                            None
+                            None,
                         )
 
                         st.success(
-                            f"Removed {n} chunks"
+                            f"Removed {deleted} chunks"
                         )
 
                         st.rerun()
@@ -381,32 +356,21 @@ with st.sidebar:
             "Filter Search Scope",
             options=existing,
             default=existing,
-            help=(
-                "Select specific files to constrain "
-                "retrieval scope."
-            ),
+            help="Select specific files to constrain retrieval scope.",
         )
 
     else:
-
         st.info("No documents uploaded yet.")
 
-    # ========================================================
-    # UPLOAD DOCUMENT
-    # ========================================================
+    # -----------------------------------------------------
+    # DOCUMENT UPLOAD
+    # -----------------------------------------------------
 
     st.subheader("➕ Upload Document")
 
     uploaded_file = st.file_uploader(
         "Choose file",
-        type=[
-            "txt",
-            "pdf",
-            "docx",
-            "md",
-            "json",
-            "csv"
-        ],
+        type=["txt", "pdf", "docx", "md", "json", "csv"],
         label_visibility="collapsed",
         help=f"Max size ~{MAX_UPLOAD_MB} MB",
     )
@@ -414,25 +378,20 @@ with st.sidebar:
     if uploaded_file is not None and st.button(
         "Process & Index Document",
         use_container_width=True,
-        type="primary"
+        type="primary",
     ):
 
         progress = st.progress(
             0,
-            text="Extracting text..."
+            text="Extracting text...",
         )
 
         try:
             segments = extract_text(uploaded_file)
 
-        except Exception as e:
-
+        except Exception as exc:
             progress.empty()
-
-            st.error(
-                f"Failed to process file: {e}"
-            )
-
+            st.error(f"Failed to process file: {exc}")
             segments = None
 
         if not segments:
@@ -446,213 +405,197 @@ with st.sidebar:
         else:
 
             chunks = chunk_document(segments)
-
             total = len(chunks) or 1
 
             full_text = " ".join(
-                c["text"]
-                for c in chunks
+                chunk["text"]
+                for chunk in chunks
             )
 
-            # =================================================
-            # CREATE EMBEDDINGS
-            # =================================================
+            try:
 
-            for i, chunk in enumerate(chunks):
+                for index, chunk in enumerate(chunks):
 
-                embedding = ollama.embeddings(
-                    model=st.session_state.embed_model,
-                    prompt=chunk["text"]
-                )["embedding"]
+                    embedding = ollama.embeddings(
+                        model=st.session_state.embed_model,
+                        prompt=chunk["text"],
+                    )["embedding"]
 
-                collection.add(
-                    ids=[
-                        f"{uploaded_file.name}_chunk_{i}"
-                    ],
-                    embeddings=[
-                        embedding
-                    ],
-                    documents=[
-                        chunk["text"]
-                    ],
-                    metadatas=[
-                        {
-                            "source": uploaded_file.name,
-                            "chunk_index": i,
-                            "page": (
-                                chunk["page"]
-                                if chunk["page"] is not None
-                                else -1
-                            ),
-                        }
-                    ],
-                )
-
-                progress.progress(
-                    (i + 1) / total,
-                    text=(
-                        f"Embedding chunk "
-                        f"{i + 1}/{total}..."
+                    collection.add(
+                        ids=[
+                            f"{uploaded_file.name}_chunk_{index}"
+                        ],
+                        embeddings=[embedding],
+                        documents=[chunk["text"]],
+                        metadatas=[
+                            {
+                                "source": uploaded_file.name,
+                                "chunk_index": index,
+                                "page": (
+                                    chunk["page"]
+                                    if chunk["page"] is not None
+                                    else -1
+                                ),
+                            }
+                        ],
                     )
-                )
 
-            st.session_state.retriever.refresh_bm25_index()
-
-            progress.progress(
-                1.0,
-                text="Generating document summary..."
-            )
-
-            summary = summarize_document(
-                st.session_state.chat_model,
-                full_text
-            )
-
-            st.session_state.doc_summaries[
-                uploaded_file.name
-            ] = summary
-
-            progress.empty()
-
-            st.success(
-                f"Successfully indexed "
-                f"{uploaded_file.name} "
-                f"({len(chunks)} chunks)"
-            )
-
-            st.rerun()
-
-    st.divider()
-
-    # ========================================================
-    # CLEAR / RESET
-    # ========================================================
-
-    c1, c2 = st.columns(2)
-
-    with c1:
-
-        if st.button(
-            "Clear Chat",
-            use_container_width=True
-        ):
-
-            st.session_state.messages = []
-            st.session_state.followups = []
-
-            st.rerun()
-
-    with c2:
-
-        if st.button(
-            "Reset KB",
-            use_container_width=True
-        ):
-
-            data = collection.get()
-
-            ids = data.get("ids") or []
-
-            if ids:
-
-                collection.delete(ids=ids)
+                    progress.progress(
+                        (index + 1) / total,
+                        text=f"Embedding chunk {index + 1}/{total}...",
+                    )
 
                 st.session_state.retriever.refresh_bm25_index()
 
+                progress.progress(
+                    1.0,
+                    text="Generating document summary...",
+                )
+
+                summary = summarize_document(
+                    st.session_state.chat_model,
+                    full_text,
+                )
+
+                st.session_state.doc_summaries[
+                    uploaded_file.name
+                ] = summary
+
+                progress.empty()
+
+                st.success(
+                    f"Successfully indexed {uploaded_file.name} "
+                    f"({len(chunks)} chunks)"
+                )
+
+                st.rerun()
+
+            except Exception as exc:
+
+                progress.empty()
+
+                st.error(
+                    f"Document indexing failed: {exc}"
+                )
+
+    # -----------------------------------------------------
+    # CHAT AND KNOWLEDGE BASE CONTROLS
+    # -----------------------------------------------------
+
+    st.divider()
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+
+        if st.button(
+            "Clear Chat",
+            use_container_width=True,
+        ):
+            st.session_state.messages = []
+            st.session_state.followups = []
+            st.rerun()
+
+    with col2:
+
+        if st.button(
+            "Reset KB",
+            use_container_width=True,
+        ):
+
+            data = collection.get()
+            ids = data.get("ids") or []
+
+            if ids:
+                collection.delete(ids=ids)
+
+                st.session_state.retriever.refresh_bm25_index()
                 st.session_state.doc_summaries = {}
 
             st.session_state.messages = []
-
             st.session_state.followups = []
 
             st.rerun()
 
 
-# ============================================================
-# MAIN APP LAYOUT
-# ============================================================
+# =========================================================
+# MAIN APPLICATION LAYOUT
+# =========================================================
 
 st.title("📄 Ask My Documents Pro")
 
 st.markdown(
-    "Advanced Local RAG Architecture • "
-    "Hybrid BM25 + Vector Search • "
-    "Multi-Query Expansion • "
-    "LLM-as-a-Judge Eval"
+    "Your documents, one friendly place to search and chat."
 )
-
 
 tab_chat, tab_eval, tab_inspector, tab_settings = st.tabs(
     [
         "💬 Chat Studio",
         "📊 RAG Analytics & Eval",
         "🧠 Vector Store Inspector",
-        "⚙️ Engine Tuning"
+        "⚙️ Engine Tuning",
     ]
 )
 
 
-# ============================================================
+# =========================================================
 # TAB 1: CHAT STUDIO
-# ============================================================
+# =========================================================
 
 with tab_chat:
 
-    # ========================================================
-    # RENDER CHAT MESSAGE HISTORY
-    # ========================================================
+    # -----------------------------------------------------
+    # CHAT HISTORY
+    # -----------------------------------------------------
 
-    for msg in st.session_state.messages:
+    for message in st.session_state.messages:
 
-        with st.chat_message(msg["role"]):
+        with st.chat_message(message["role"]):
 
-            st.write(msg["content"])
+            st.write(message["content"])
 
-            if msg["role"] == "assistant":
+            if message["role"] == "assistant":
 
-                if msg.get("sources"):
+                if message.get("sources"):
 
                     st.markdown(
                         "".join(
-                            f'<span class="source-tag">'
-                            f'📄 {name}</span>'
-                            for name in msg["sources"]
+                            f'<span class="source-tag">📄 {name}</span>'
+                            for name in message["sources"]
                         ),
                         unsafe_allow_html=True,
                     )
 
-                if msg.get("latency_ms"):
+                if message.get("latency_ms"):
 
                     st.caption(
                         f"⚡ Response generated in "
-                        f"{msg['latency_ms']} ms | "
-                        f"Retrieval k="
-                        f"{st.session_state.n_results}"
+                        f"{message['latency_ms']} ms "
+                        f"| Retrieval k={st.session_state.n_results}"
                     )
 
-    # ========================================================
+    # -----------------------------------------------------
     # EMPTY STATE
-    # ========================================================
+    # -----------------------------------------------------
 
     if not known_sources():
 
         st.info(
             "👋 **Welcome to Ask My Documents Pro!** "
-            "Upload a PDF, DOCX, TXT, MD, JSON, or CSV "
-            "file in the sidebar to begin asking questions."
+            "Upload a PDF, DOCX, TXT, MD, JSON, or CSV file "
+            "in the sidebar to begin asking questions."
         )
 
     elif not st.session_state.messages:
 
         st.info(
-            "💡 **Ready to chat:** "
-            "Your document knowledge base is loaded. "
-            "Ask any question below or pick a suggested query."
+            "💡 **Ready to chat:** Your document knowledge base "
+            "is loaded. Ask any question below."
         )
 
-    # ========================================================
+    # -----------------------------------------------------
     # FOLLOW-UP SUGGESTIONS
-    # ========================================================
+    # -----------------------------------------------------
 
     if st.session_state.followups:
 
@@ -662,27 +605,26 @@ with tab_chat:
             min(3, len(st.session_state.followups))
         )
 
-        for i, q in enumerate(
+        for index, question in enumerate(
             st.session_state.followups
         ):
 
-            with cols[i % len(cols)]:
+            with cols[index % len(cols)]:
 
                 if st.button(
-                    q,
-                    key=f"fu_{i}",
-                    use_container_width=True
+                    question,
+                    key=f"fu_{index}",
+                    use_container_width=True,
                 ):
 
-                    st.session_state._pending_question = q
-
+                    st.session_state._pending_question = question
                     st.session_state.followups = []
 
                     st.rerun()
 
-    # ========================================================
-    # INPUT BOX
-    # ========================================================
+    # -----------------------------------------------------
+    # USER INPUT
+    # -----------------------------------------------------
 
     question = st.chat_input(
         "Ask anything about your documents..."
@@ -699,7 +641,7 @@ with tab_chat:
         st.session_state.messages.append(
             {
                 "role": "user",
-                "content": question
+                "content": question,
             }
         )
 
@@ -708,9 +650,9 @@ with tab_chat:
 
         with st.chat_message("assistant"):
 
-            # =================================================
+            # -------------------------------------------------
             # SMALL TALK
-            # =================================================
+            # -------------------------------------------------
 
             if is_small_talk(question):
 
@@ -718,7 +660,7 @@ with tab_chat:
 
                     answer = small_talk_reply(
                         st.session_state.chat_model,
-                        question
+                        question,
                     )
 
                 st.write(answer)
@@ -726,15 +668,15 @@ with tab_chat:
                 st.session_state.messages.append(
                     {
                         "role": "assistant",
-                        "content": answer
+                        "content": answer,
                     }
                 )
 
                 st.session_state.followups = []
 
-            # =================================================
+            # -------------------------------------------------
             # NO DOCUMENTS
-            # =================================================
+            # -------------------------------------------------
 
             elif not known_sources():
 
@@ -748,27 +690,23 @@ with tab_chat:
                 st.session_state.messages.append(
                     {
                         "role": "assistant",
-                        "content": answer
+                        "content": answer,
                     }
                 )
 
-            # =================================================
+            # -------------------------------------------------
             # RAG PIPELINE
-            # =================================================
+            # -------------------------------------------------
 
             else:
 
                 t0 = time.time()
 
                 sources_filter = (
-                    st.session_state.selected_sources
-                    or None
+                    st.session_state.selected_sources or None
                 )
 
-                # ---------------------------------------------
-                # QUERY REWRITING
-                # ---------------------------------------------
-
+                # Query rewriting
                 search_query = question
 
                 if (
@@ -780,53 +718,35 @@ with tab_chat:
                         "Rewriting query for history context..."
                     ):
 
-                        search_query = (
-                            rewrite_query_with_history(
-                                st.session_state.chat_model,
-                                question,
-                                st.session_state.messages[:-1]
-                            )
+                        search_query = rewrite_query_with_history(
+                            st.session_state.chat_model,
+                            question,
+                            st.session_state.messages[:-1],
                         )
 
-                # ---------------------------------------------
-                # HYBRID RETRIEVAL
-                # ---------------------------------------------
-
+                # Hybrid retrieval
                 with st.spinner(
                     "Performing hybrid retrieval "
                     "(BM25 + Chroma Vector RRF)..."
                 ):
 
-                    chunks = (
-                        st.session_state.retriever.search(
-                            search_query,
-                            n_results=(
-                                st.session_state.n_results
-                            ),
-                            sources=sources_filter,
-                            multi_query=(
-                                st.session_state.enable_multi_query
-                            ),
-                            hyde=(
-                                st.session_state.enable_hyde
-                            ),
-                            chat_model=(
-                                st.session_state.chat_model
-                            ),
-                        )
+                    chunks = st.session_state.retriever.search(
+                        search_query,
+                        n_results=st.session_state.n_results,
+                        sources=sources_filter,
+                        multi_query=st.session_state.enable_multi_query,
+                        hyde=st.session_state.enable_hyde,
+                        chat_model=st.session_state.chat_model,
                     )
 
                 best_score = max(
-                    (
-                        c["score"]
-                        for c in chunks
-                    ),
-                    default=0
+                    (chunk["score"] for chunk in chunks),
+                    default=0,
                 )
 
-                # ---------------------------------------------
-                # LOW RELEVANCE / NO CONTEXT
-                # ---------------------------------------------
+                # -------------------------------------------------
+                # RELEVANCE CHECK
+                # -------------------------------------------------
 
                 if (
                     best_score < MIN_RELEVANCE_SCORE
@@ -840,28 +760,27 @@ with tab_chat:
                     st.session_state.messages.append(
                         {
                             "role": "assistant",
-                            "content": answer
+                            "content": answer,
                         }
                     )
 
                     st.session_state.followups = []
 
-                # ---------------------------------------------
+                # -------------------------------------------------
                 # GENERATE ANSWER
-                # ---------------------------------------------
+                # -------------------------------------------------
 
                 else:
 
                     answer_placeholder = st.empty()
-
                     answer = ""
 
                     history_for_model = [
                         {
-                            "role": m["role"],
-                            "content": m["content"]
+                            "role": message["role"],
+                            "content": message["content"],
                         }
-                        for m in st.session_state.messages[:-1]
+                        for message in st.session_state.messages[:-1]
                     ]
 
                     for token in stream_answer(
@@ -872,56 +791,46 @@ with tab_chat:
                     ):
 
                         answer += token
-
                         answer_placeholder.write(answer)
 
                     latency_ms = round(
                         (time.time() - t0) * 1000,
-                        2
+                        2,
                     )
 
                     sources_used = sorted(
                         {
-                            c["metadata"].get(
+                            chunk["metadata"].get(
                                 "source",
-                                "unknown"
+                                "unknown",
                             )
-                            for c in chunks
+                            for chunk in chunks
                         }
                     )
 
                     st.markdown(
                         "".join(
-                            f'<span class="source-tag">'
-                            f'📄 {name}</span>'
+                            f'<span class="source-tag">📄 {name}</span>'
                             for name in sources_used
                         ),
                         unsafe_allow_html=True,
                     )
 
                     st.caption(
-                        f"⚡ Generated in "
-                        f"{latency_ms} ms"
+                        f"⚡ Generated in {latency_ms} ms"
                     )
 
-                    # -----------------------------------------
-                    # RETRIEVED CONTEXT
-                    # -----------------------------------------
-
+                    # Retrieved context viewer
                     with st.expander(
-                        "🔍 View Retrieved Context "
-                        "Excerpts & RRF Scores",
-                        expanded=False
+                        "🔍 View Retrieved Context Excerpts & RRF Scores",
+                        expanded=False,
                     ):
 
-                        for idx_c, c in enumerate(chunks):
+                        for index, chunk in enumerate(chunks):
 
-                            meta = c["metadata"]
+                            metadata = chunk["metadata"]
 
-                            page = meta.get(
-                                "page",
-                                -1
-                            )
+                            page = metadata.get("page", -1)
 
                             page_label = (
                                 f", Page {page}"
@@ -930,26 +839,19 @@ with tab_chat:
                             )
 
                             st.markdown(
-                                f"**[{idx_c + 1}] "
-                                f"{meta.get('source', 'unknown')}"
-                                f"{page_label}** "
-                                f'<span class="score-pill">'
-                                f'RRF Score: '
-                                f'{c["score"]:.4f}'
-                                f'</span>',
+                                f"**[{index + 1}] "
+                                f"{metadata.get('source', 'unknown')}"
+                                f"{page_label}**"
+                                f' <span class="score-pill">'
+                                f"RRF Score: {chunk['score']:.4f}"
+                                f"</span>",
                                 unsafe_allow_html=True,
                             )
 
-                            st.write(
-                                c["document"]
-                            )
-
+                            st.write(chunk["document"])
                             st.divider()
 
-                    # -----------------------------------------
-                    # SAVE MESSAGE
-                    # -----------------------------------------
-
+                    # Save assistant response
                     st.session_state.messages.append(
                         {
                             "role": "assistant",
@@ -959,29 +861,24 @@ with tab_chat:
                         }
                     )
 
-                    # -----------------------------------------
-                    # FOLLOW-UP SUGGESTIONS
-                    # -----------------------------------------
-
+                    # Follow-up suggestions
                     with st.spinner(
                         "Generating follow-up suggestions..."
                     ):
 
-                        st.session_state.followups = (
-                            suggest_followups(
-                                st.session_state.chat_model,
-                                question,
-                                answer,
-                                chunks
-                            )
+                        st.session_state.followups = suggest_followups(
+                            st.session_state.chat_model,
+                            question,
+                            answer,
+                            chunks,
                         )
 
                     if st.session_state.followups:
                         st.rerun()
 
-    # ========================================================
+    # -----------------------------------------------------
     # EXPORT CHAT
-    # ========================================================
+    # -----------------------------------------------------
 
     if st.session_state.messages:
 
@@ -1000,52 +897,62 @@ with tab_chat:
         )
 
 
-# ============================================================
+# =========================================================
 # TAB 2: RAG ANALYTICS & EVALUATION
-# ============================================================
+# =========================================================
 
 with tab_eval:
 
-    st.subheader(
-        "📊 Offline RAG Evaluation Suite (RAGAS-style)"
-    )
+    st.subheader("📊 Offline RAG Evaluation Suite")
 
     st.caption(
-        "Measure your pipeline quality locally using "
-        "LLM-as-a-Judge (`llama3.2`) — zero data sent external."
+        "Measure retrieval quality, answer quality, and "
+        "pipeline performance locally using LLM-as-a-Judge."
     )
 
     eval_path = Path("eval_dataset.json")
-
     eval_cases = []
 
     if eval_path.exists():
 
-        with open(eval_path) as f:
-            eval_cases = json.load(f)
+        try:
+
+            with open(
+                eval_path,
+                "r",
+                encoding="utf-8",
+            ) as file:
+
+                eval_cases = json.load(file)
+
+        except Exception as exc:
+
+            st.error(
+                f"Could not read evaluation dataset: {exc}"
+            )
 
     st.write(
-        f"Loaded **{len(eval_cases)}** evaluation "
-        f"test cases from `eval_dataset.json`."
+        f"Loaded **{len(eval_cases)}** evaluation test cases "
+        "from `eval_dataset.json`."
     )
 
-    with st.expander(
-        "View / Edit Test Cases",
-        expanded=False
-    ):
+    with st.expander("View / Edit Test Cases"):
 
         st.json(eval_cases)
 
+    # -----------------------------------------------------
+    # RUN EVALUATION
+    # -----------------------------------------------------
+
     if st.button(
         "🚀 Run Full Evaluation Benchmark",
-        type="primary"
+        type="primary",
     ):
 
         if not known_sources():
 
             st.warning(
-                "Please upload documents first "
-                "so retrieval can be evaluated!"
+                "Please upload documents before running evaluation."
             )
 
         elif not eval_cases:
@@ -1058,222 +965,362 @@ with tab_eval:
 
             progress_bar = st.progress(
                 0,
-                text="Initializing evaluation harness..."
+                text="Starting evaluation...",
             )
 
-            def update_progress(
-                curr,
-                total,
-                msg
-            ):
+            def update_progress(current, total, message):
 
                 progress_bar.progress(
-                    curr / total,
-                    text=msg
+                    current / total,
+                    text=message,
                 )
 
-            def eval_answer_fn(q, chunks):
+            def eval_answer_fn(question, chunks):
 
                 return "".join(
                     stream_answer(
                         st.session_state.chat_model,
-                        q,
-                        chunks
+                        question,
+                        chunks,
                     )
                 )
 
-            results = run_eval_suite(
-                "eval_dataset.json",
-                st.session_state.retriever,
-                eval_answer_fn,
-                judge_model=(
-                    st.session_state.chat_model
-                ),
-                progress_cb=update_progress,
-            )
+            try:
 
-            st.session_state.last_eval_results = results
+                results = run_eval_suite(
+                    dataset_path="eval_dataset.json",
+                    retriever=st.session_state.retriever,
+                    answer_fn=eval_answer_fn,
+                    judge_model=st.session_state.chat_model,
+                    progress_cb=update_progress,
+                    n_results=st.session_state.n_results,
+                    retrieval_kwargs={
+                        "multi_query": (
+                            st.session_state.enable_multi_query
+                        ),
+                        "hyde": (
+                            st.session_state.enable_hyde
+                        ),
+                        "chat_model": (
+                            st.session_state.chat_model
+                        ),
+                    },
+                )
 
-            progress_bar.empty()
+                st.session_state.last_eval_results = results
 
-            st.success(
-                "Benchmark completed successfully!"
-            )
+                progress_bar.empty()
 
-    # ========================================================
-    # EVALUATION RESULTS
-    # ========================================================
+                st.success(
+                    "Evaluation benchmark completed!"
+                )
+
+            except Exception as exc:
+
+                progress_bar.empty()
+
+                st.error(
+                    f"Evaluation failed: {exc}"
+                )
+
+    # -----------------------------------------------------
+    # DISPLAY EVALUATION RESULTS
+    # -----------------------------------------------------
 
     if st.session_state.last_eval_results:
 
-        res = st.session_state.last_eval_results
+        results = st.session_state.last_eval_results
 
-        summary = summarize(res)
+        summary = summarize(results)
 
         st.divider()
 
-        c1, c2, c3, c4 = st.columns(4)
+        # -------------------------------------------------
+        # RETRIEVAL METRICS
+        # -------------------------------------------------
 
-        with c1:
+        st.subheader("1. Retrieval Performance")
 
-            st.metric(
-                "Retrieval Hit Rate",
-                f"{summary['retrieval_hit_rate']:.0%}"
-            )
+        col1, col2, col3, col4 = st.columns(4)
 
-        with c2:
-
-            st.metric(
-                "Avg Faithfulness",
-                f"{summary['avg_faithfulness']:.2f} / 1.0"
-            )
-
-        with c3:
+        with col1:
 
             st.metric(
-                "Avg Answer Relevance",
-                f"{summary['avg_relevance']:.2f} / 1.0"
+                "Hit Rate",
+                display_metric(
+                    summary["retrieval_hit_rate"],
+                    percentage=True,
+                ),
             )
 
-        with c4:
+        with col2:
 
             st.metric(
-                "Avg Query Latency",
-                f"{summary['avg_latency_ms']:.0f} ms"
+                "Precision@K",
+                display_metric(
+                    summary["avg_precision"]
+                ),
             )
 
-        st.subheader(
-            "Detailed Evaluation Breakdown"
-        )
+        with col3:
 
-        for idx, r in enumerate(res):
+            st.metric(
+                "Recall@K",
+                display_metric(
+                    summary["avg_recall"]
+                ),
+            )
+
+        with col4:
+
+            st.metric(
+                "Mean Reciprocal Rank",
+                display_metric(
+                    summary["mrr"]
+                ),
+            )
+
+        st.divider()
+
+        # -------------------------------------------------
+        # ANSWER QUALITY METRICS
+        # -------------------------------------------------
+
+        st.subheader("2. Answer Quality")
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+
+            st.metric(
+                "Average Faithfulness",
+                display_metric(
+                    summary["avg_faithfulness"]
+                ),
+            )
+
+        with col2:
+
+            st.metric(
+                "Average Answer Relevance",
+                display_metric(
+                    summary["avg_relevance"]
+                ),
+            )
+
+        st.divider()
+
+        # -------------------------------------------------
+        # LATENCY METRICS
+        # -------------------------------------------------
+
+        st.subheader("3. Pipeline Performance")
+
+        col1, col2, col3 = st.columns(3)
+
+        with col1:
+
+            st.metric(
+                "Retrieval Latency",
+                display_metric(
+                    summary["avg_retrieval_latency_ms"],
+                    suffix=" ms",
+                ),
+            )
+
+        with col2:
+
+            st.metric(
+                "Generation Latency",
+                display_metric(
+                    summary["avg_generation_latency_ms"],
+                    suffix=" ms",
+                ),
+            )
+
+        with col3:
+
+            st.metric(
+                "Total Latency",
+                display_metric(
+                    summary["avg_total_latency_ms"],
+                    suffix=" ms",
+                ),
+            )
+
+        st.divider()
+
+        # -------------------------------------------------
+        # DETAILED EVALUATION BREAKDOWN
+        # -------------------------------------------------
+
+        st.subheader("4. Detailed Evaluation Breakdown")
+
+        for index, result in enumerate(results):
 
             with st.expander(
-                f"Q{idx + 1}: {r['question']}",
-                expanded=(idx == 0)
+                f"Question {index + 1}: {result['question']}",
+                expanded=(index == 0),
             ):
 
-                col_a, col_b = st.columns(2)
+                st.write("**Retrieval Metrics**")
 
-                with col_a:
+                if result["retrieval_hit"] is None:
 
-                    st.write(
-                        f"**Retrieval Hit:** "
-                        f"{'✅ Yes' if r['retrieval_hit'] else '❌ No'}"
-                    )
+                    st.write("Hit: N/A")
 
-                    st.write(
-                        f"**Expected Source:** "
-                        f"`{r['expected_source']}`"
-                    )
+                else:
 
                     st.write(
-                        f"**Latency:** "
-                        f"{r['latency_ms']} ms"
-                    )
-
-                with col_b:
-
-                    st.write(
-                        f"**Faithfulness:** "
-                        f"`{r['faithfulness']:.2f}`"
-                    )
-
-                    st.caption(
-                        f"Reason: "
-                        f"{r['faithfulness_reason']}"
-                    )
-
-                    st.write(
-                        f"**Relevance:** "
-                        f"`{r['relevance']:.2f}`"
-                    )
-
-                    st.caption(
-                        f"Reason: "
-                        f"{r['relevance_reason']}"
+                        "Hit: "
+                        + (
+                            "✅ Yes"
+                            if result["retrieval_hit"]
+                            else "❌ No"
+                        )
                     )
 
                 st.write(
-                    "**Generated Output:**"
+                    "Precision@K: "
+                    + display_metric(
+                        result["precision_at_k"]
+                    )
                 )
+
+                st.write(
+                    "Recall@K: "
+                    + display_metric(
+                        result["recall_at_k"]
+                    )
+                )
+
+                st.write(
+                    "Reciprocal Rank: "
+                    + display_metric(
+                        result["reciprocal_rank"]
+                    )
+                )
+
+                st.write("**Retrieved Sources**")
+
+                st.write(
+                    result["retrieved_sources"]
+                )
+
+                st.write("**Retrieved Chunk IDs**")
+
+                st.code(
+                    "\n".join(result["retrieved_ids"])
+                    if result["retrieved_ids"]
+                    else "No chunks retrieved."
+                )
+
+                st.divider()
+
+                st.write("**Answer Quality**")
+
+                st.write(
+                    "Faithfulness: "
+                    + display_metric(
+                        result["faithfulness"]
+                    )
+                )
+
+                st.caption(
+                    result["faithfulness_reason"]
+                )
+
+                st.write(
+                    "Answer Relevance: "
+                    + display_metric(
+                        result["relevance"]
+                    )
+                )
+
+                st.caption(
+                    result["relevance_reason"]
+                )
+
+                st.divider()
+
+                st.write("**Latency**")
+
+                st.write(
+                    f"Retrieval: "
+                    f"{result['retrieval_latency_ms']:.2f} ms"
+                )
+
+                st.write(
+                    f"Generation: "
+                    f"{result['generation_latency_ms']:.2f} ms"
+                )
+
+                st.write(
+                    f"Total: "
+                    f"{result['total_latency_ms']:.2f} ms"
+                )
+
+                st.divider()
+
+                st.write("**Generated Answer**")
 
                 st.info(
-                    r["answer"]
+                    result["answer"]
                 )
 
 
-# ============================================================
+# =========================================================
 # TAB 3: VECTOR STORE & DOCUMENT INSPECTOR
-# ============================================================
+# =========================================================
 
 with tab_inspector:
 
-    st.subheader(
-        "🧠 Vector Store & Chunk Explorer"
-    )
+    st.subheader("🧠 Vector Store & Chunk Explorer")
 
     st.caption(
-        "Inspect indexed ChromaDB chunks, embeddings "
-        "status, and test similarity search directly."
+        "Inspect indexed ChromaDB chunks, embeddings status, "
+        "and test similarity search directly."
     )
 
-    all_chunks = (
-        st.session_state
-        .retriever
-        .get_all_chunks()
-    )
+    all_chunks = st.session_state.retriever.get_all_chunks()
 
     st.write(
-        f"Total Chunks in ChromaDB Collection: "
-        f"**{len(all_chunks)}**"
+        f"Total Chunks in ChromaDB Collection: **{len(all_chunks)}**"
     )
 
-    st.subheader(
-        "🔎 Search Test Lab"
-    )
+    # -----------------------------------------------------
+    # SEARCH TEST LAB
+    # -----------------------------------------------------
+
+    st.subheader("🔎 Search Test Lab")
 
     test_query = st.text_input(
         "Test retrieval query:",
-        placeholder=(
-            "Type a search query to test RRF scoring..."
-        )
+        placeholder="Type a search query to test RRF scoring...",
     )
 
     if test_query:
 
-        test_hits = (
-            st.session_state
-            .retriever
-            .search(
-                test_query,
-                n_results=(
-                    st.session_state.n_results
-                ),
-                multi_query=(
-                    st.session_state.enable_multi_query
-                ),
-                hyde=(
-                    st.session_state.enable_hyde
-                ),
-                chat_model=(
-                    st.session_state.chat_model
-                )
-            )
+        test_hits = st.session_state.retriever.search(
+            test_query,
+            n_results=st.session_state.n_results,
+            multi_query=st.session_state.enable_multi_query,
+            hyde=st.session_state.enable_hyde,
+            chat_model=st.session_state.chat_model,
         )
 
         st.write(
             f"Top {len(test_hits)} Retrieved Chunks:"
         )
 
-        for idx_h, hit in enumerate(test_hits):
+        for index, hit in enumerate(test_hits):
 
             st.markdown(
-                f"**Rank #{idx_h + 1} — "
+                f"**Rank #{index + 1} — "
                 f"{hit['metadata'].get('source')}** "
                 f'<span class="score-pill">'
-                f'Score: {hit["score"]:.4f}'
-                f'</span>',
+                f"Score: {hit['score']:.4f}"
+                f"</span>",
                 unsafe_allow_html=True,
             )
 
@@ -1283,38 +1330,37 @@ with tab_inspector:
 
     st.divider()
 
-    st.subheader(
-        "📋 All Indexed Document Chunks"
-    )
+    # -----------------------------------------------------
+    # ALL INDEXED CHUNKS
+    # -----------------------------------------------------
+
+    st.subheader("📋 All Indexed Document Chunks")
 
     if all_chunks:
 
-        for idx_c, chunk in enumerate(
-            all_chunks[:30]
-        ):
+        for index, chunk in enumerate(all_chunks[:30]):
 
-            meta = chunk["metadata"] or {}
+            metadata = chunk["metadata"] or {}
 
             with st.expander(
-                f"Chunk #{idx_c + 1} — "
-                f"{meta.get('source', 'Unknown')} "
+                f"Chunk #{index + 1} — "
+                f"{metadata.get('source', 'Unknown')} "
                 f"(ID: {chunk['id']})"
             ):
 
-                st.json(meta)
+                st.json(metadata)
 
                 st.text_area(
                     "Chunk Content",
                     chunk["document"],
                     height=100,
-                    key=f"chunk_text_{idx_c}"
+                    key=f"chunk_text_{index}",
                 )
 
         if len(all_chunks) > 30:
 
             st.caption(
-                f"Showing first 30 of "
-                f"{len(all_chunks)} chunks."
+                f"Showing first 30 of {len(all_chunks)} chunks."
             )
 
     else:
@@ -1324,22 +1370,24 @@ with tab_inspector:
         )
 
 
-# ============================================================
+# =========================================================
 # TAB 4: ENGINE TUNING & CONFIGURATION
-# ============================================================
+# =========================================================
 
 with tab_settings:
 
-    st.subheader(
-        "⚙️ Advanced RAG Hyperparameter Tuning"
-    )
+    st.subheader("⚙️ Advanced RAG Hyperparameter Tuning")
 
     st.caption(
-        "Adjust pipeline parameters to optimize "
-        "retrieval precision and response generation."
+        "Adjust pipeline parameters to optimize retrieval "
+        "precision and response generation."
     )
 
     col1, col2 = st.columns(2)
+
+    # -----------------------------------------------------
+    # MODEL AND RETRIEVAL SETTINGS
+    # -----------------------------------------------------
 
     with col1:
 
@@ -1357,8 +1405,7 @@ with tab_settings:
             value=st.session_state.embed_model,
             help=(
                 "Embedding model for vector index "
-                "(e.g. nomic-embed-text, "
-                "mxbai-embed-large)."
+                "(e.g. nomic-embed-text, mxbai-embed-large)."
             ),
         )
 
@@ -1367,10 +1414,12 @@ with tab_settings:
             min_value=2,
             max_value=15,
             value=st.session_state.n_results,
-            help=(
-                "Number of chunks passed into context window."
-            ),
+            help="Number of chunks passed into context window.",
         )
+
+    # -----------------------------------------------------
+    # ADVANCED RETRIEVAL SETTINGS
+    # -----------------------------------------------------
 
     with col2:
 
@@ -1378,8 +1427,8 @@ with tab_settings:
             "Multi-Query Expansion",
             value=st.session_state.enable_multi_query,
             help=(
-                "Generates 2 query variations and "
-                "fuses RRF results to increase search recall."
+                "Generates 2 query variations and fuses "
+                "RRF results to increase search recall."
             ),
         )
 
@@ -1396,8 +1445,8 @@ with tab_settings:
             "Contextual Query Rewriting",
             value=st.session_state.enable_query_rewrite,
             help=(
-                "Rewrites multi-turn user follow-up "
-                "questions using prior chat history."
+                "Rewrites multi-turn user follow-up questions "
+                "using prior chat history."
             ),
         )
 
