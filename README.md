@@ -69,8 +69,4 @@ python run_eval.py
 
 ---
 
-## 📊 Resume Metric Highlights
-When highlighting this project on your resume:
-* **Hybrid Retrieval (RRF)**: Combined dense vector embeddings with sparse BM25 indexing via Reciprocal Rank Fusion, improving contextual retrieval precision.
-* **Query Expansion & HyDE**: Implemented multi-query expansion and hypothetical document embeddings to increase recall on complex queries.
-* **LLM-as-a-Judge Evaluation**: Built an offline benchmark scoring **Hit Rate**, **Faithfulness**, and **Answer Relevance** using `llama3.2`.
+
