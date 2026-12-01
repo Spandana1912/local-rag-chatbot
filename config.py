@@ -32,5 +32,5 @@ HISTORY_WINDOW = 6
 
 # UI
 PAGE_TITLE = "Ask My Documents Pro — Advanced Local RAG"
-PAGE_ICON = "⚡"
+PAGE_ICON = "📜"
 MAX_UPLOAD_MB = 50
