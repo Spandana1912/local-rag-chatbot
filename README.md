@@ -1,72 +1,234 @@
-# Ask My Documents Pro — Advanced Local RAG Architecture
+# Ask My Documents Pro — Local RAG Chatbot
 
-A state-of-the-art, privacy-first **Local RAG (Retrieval-Augmented Generation)** dashboard and execution engine.
-Upload PDFs, DOCX, TXT, MD, JSON, or CSV files and get grounded, cited answers powered entirely by local models via [Ollama](https://ollama.com) — zero data leaves your machine.
+A privacy-focused **Retrieval-Augmented Generation (RAG)** application that lets you interact with your own documents using locally hosted language models.
 
----
-
-## 🚀 Key Production Upgrades
-
-| Feature | Standard RAG Tutorial | Ask My Documents Pro |
-|---|---|---|
-| **Document Formats** | Plain text / PDF | PDF (page-aware), DOCX, TXT, Markdown, JSON, CSV |
-| **Chunking Engine** | Naive fixed character split | **Sentence-Aware Boundary Chunking** with sentence overlap & page metadata |
-| **Retrieval Strategy** | Dense Vector Search only | **Hybrid Search**: Dense Vector (ChromaDB) + Sparse Keyword (BM25) fused with **Reciprocal Rank Fusion (RRF)** |
-| **Advanced Query Expansion** | Raw user query | **Multi-Query Expansion** (2 variation queries) + **HyDE** (Hypothetical Document Embeddings) |
-| **Multi-Turn Rewriting** | Ignores chat history | **Contextual Query Rewriting** — turns ambiguous follow-ups into standalone retrieval queries |
-| **Quality Evaluation** | None | **LLM-as-a-Judge Offline Eval Suite** (Retrieval Hit Rate, Faithfulness, Relevance, Query Latency) |
-| **Dashboard UI** | Simple chat box | **Multi-Tab Glassmorphism Studio**: Chat Studio, Live Eval Analytics, Vector Inspector, Engine Tuning |
+Upload documents, ask questions, and receive context-aware answers powered by **Ollama, ChromaDB, and a hybrid retrieval pipeline**. Your documents and model inference remain on your local machine.
 
 ---
 
-## 🏗️ Architecture
+## Key Features
 
+| Feature | Implementation |
+|---|---|
+| **Document Support** | PDF, DOCX, TXT, Markdown, JSON, and CSV |
+| **Document Chunking** | Sentence-aware chunking with sentence overlap and page metadata |
+| **Vector Database** | ChromaDB for storing and retrieving document embeddings |
+| **Embedding Model** | `nomic-embed-text` through Ollama |
+| **Hybrid Retrieval** | Dense vector search combined with BM25 keyword search |
+| **Result Ranking** | Reciprocal Rank Fusion (RRF) |
+| **Query Enhancement** | Multi-query expansion and contextual query rewriting |
+| **Advanced Retrieval** | Optional HyDE (Hypothetical Document Embeddings) |
+| **Response Generation** | `llama3.2` through Ollama |
+| **Conversation Context** | Multi-turn conversation history |
+| **Evaluation** | Retrieval hit rate, faithfulness, answer relevance, and latency metrics |
+
+---
+
+## Architecture
+
+```text
+                 DOCUMENT INGESTION
+                         |
+                  Uploaded Files
+                         |
+                    ingestion.py
+                         |
+              Text Extraction & Chunking
+                         |
+                 Ollama Embeddings
+                  (nomic-embed-text)
+                         |
+                     ChromaDB
+                         |
+                         |
+USER QUERY               |
+    |                    |
+    v                    |
+retrieval.py             |
+    |                    |
+Query Rewriting          |
+    |                    |
+Multi-Query Expansion    |
+    |                    |
+    +------ Hybrid Search+
+               |
+       +-------+-------+
+       |               |
+   Vector Search    BM25 Search
+       |               |
+       +-------+-------+
+               |
+       Reciprocal Rank Fusion
+               |
+               v
+         Retrieved Context
+               |
+               v
+         generation.py
+               |
+        Ollama (llama3.2)
+               |
+               v
+        Grounded Response
 ```
-[Uploaded File] ──► ingestion.py (extract + sentence chunk) ──► embed (nomic-embed-text) ──► ChromaDB Store
-                                                                                                    │
-[User Query] ──► retrieval.py (History Query Rewrite ──► Multi-Query Expansion / HyDE) ────────────┤
-                                                                                                    │
-[Streamed Answer] ◄── generation.py (llama3.2 Grounded Prompting & Stream) ◄── [BM25 + Vector RRF] ┘
-```
-
-### Core Components
-- **[`ingestion.py`](file:///c:/Users/SPANDANA%20PABOLU/OneDrive/Documents/sem5/AIProject/ingestion.py)**: Text extraction for PDF (with page tracking), DOCX, TXT, MD, JSON, CSV with sentence boundary chunking.
-- **[`retrieval.py`](file:///c:/Users/SPANDANA%20PABOLU/OneDrive/Documents/sem5/AIProject/retrieval.py)**: `HybridRetriever` fusing ChromaDB vector search + BM25Okapi using RRF, plus multi-query expansion, HyDE, and query rewriter.
-- **[`generation.py`](file:///c:/Users/SPANDANA%20PABOLU/OneDrive/Documents/sem5/AIProject/generation.py)**: Grounded prompt construction, token streaming, small-talk handling, document summarization, and follow-up suggestion engine.
-- **[`evaluation.py`](file:///c:/Users/SPANDANA%20PABOLU/OneDrive/Documents/sem5/AIProject/evaluation.py)** / **[`run_eval.py`](file:///c:/Users/SPANDANA%20PABOLU/OneDrive/Documents/sem5/AIProject/run_eval.py)**: RAGAS-style offline evaluation suite scoring retrieval hit rate, faithfulness, answer relevance, and execution latency.
-- **[`app.py`](file:///c:/Users/SPANDANA%20PABOLU/OneDrive/Documents/sem5/AIProject/app.py)**: Multi-tab Streamlit dashboard wiring everything into a responsive, polished UI.
 
 ---
 
-## 🛠️ Quick Start Guide
+## Project Structure
 
-### 1. Requirements & Ollama Setup
-Install [Ollama](https://ollama.com) and pull local models:
+```text
+local-rag-chatbot/
+│
+├── app.py                  # Streamlit application
+├── config.py               # Central configuration
+├── ingestion.py            # Document extraction and chunking
+├── retrieval.py            # Hybrid retrieval pipeline
+├── generation.py           # Response generation
+├── evaluation.py           # Evaluation metrics
+├── run_eval.py              # Evaluation runner
+│
+├── tests/                   # Unit tests
+│
+├── requirements.txt         # Python dependencies
+├── .gitignore
+└── README.md
+```
+
+---
+
+## Technology Stack
+
+| Category | Technologies |
+|---|---|
+| Programming Language | Python |
+| Frontend | Streamlit |
+| LLM Runtime | Ollama |
+| Chat Model | Llama 3.2 |
+| Embedding Model | Nomic Embed Text |
+| Vector Database | ChromaDB |
+| Keyword Retrieval | BM25 |
+| Ranking | Reciprocal Rank Fusion |
+| Testing | Pytest |
+
+---
+
+## Getting Started
+
+### 1. Prerequisites
+
+- Python 3.11 or later
+- [Ollama](https://ollama.com/download) installed and running
+- Git
+
+### 2. Download the Models
+
+Pull the required models using Ollama:
+
 ```bash
 ollama pull llama3.2
 ollama pull nomic-embed-text
 ```
 
-### 2. Install Dependencies
+### 3. Clone the Repository
+
 ```bash
-pip install -r requirements.txt
+git clone https://github.com/Spandana1912/local-rag-chatbot.git
+
+cd local-rag-chatbot
 ```
 
-### 3. Launch the Dashboard
+### 4. Create a Virtual Environment
+
+```bash
+python -m venv venv
+```
+
+Activate it:
+
+**Windows**
+```bash
+venv\Scripts\activate
+```
+
+**Linux / macOS**
+```bash
+source venv/bin/activate
+```
+
+### 5. Install Dependencies
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+### 6. Run the Application
+
+Make sure Ollama is running, then execute:
+
 ```bash
 streamlit run app.py
 ```
 
-### 4. Run Unit Tests
-```bash
-pytest tests/
-```
+The application will open in your browser.
 
-### 5. Run Offline RAG Evaluation CLI
+---
+
+## Testing
+
+Run the unit test suite:
+
 ```bash
-python run_eval.py
+python -m pytest tests/ -v
 ```
 
 ---
 
+## Evaluation
+
+The project includes an evaluation pipeline to assess retrieval and response quality.
+
+Run the evaluation script:
+
+```bash
+python run_eval.py
+```
+
+The evaluation covers:
+
+- **Retrieval Hit Rate:** Whether relevant documents are retrieved.
+- **Precision@K:** Relevance of the retrieved results.
+- **Mean Reciprocal Rank:** Ranking quality of relevant results.
+- **Faithfulness:** Whether generated answers are supported by retrieved context.
+- **Answer Relevance:** How well the response addresses the question.
+- **Latency:** Retrieval and generation execution time.
+
+---
+
+## Privacy
+
+This project is designed around local document processing and inference:
+
+- Documents are stored in a local ChromaDB database.
+- Embeddings are generated using a locally hosted Ollama model.
+- Responses are generated using a locally hosted language model.
+- No external LLM API key is required for the intended local Ollama workflow.
+
+Your documents remain on your machine when using this local setup.
+
+---
+
+## Future Improvements
+
+- Improve retrieval quality through additional ranking strategies.
+- Expand automated evaluation and benchmarking.
+- Optimize response generation latency.
+- Support additional document formats and retrieval techniques.
+
+---
+
+## Author
+
+**Spandana Pabolu**
+
+[GitHub](https://github.com/Spandana1912)
 
