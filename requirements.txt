@@ -1,7 +1,8 @@
+
 streamlit>=1.35
 chromadb>=0.5
 pypdf>=4.0
 python-docx>=1.1
 rank-bm25>=0.2
 pytest>=8.0
-google-genai>=1.40
+ollama>=0.4.7
